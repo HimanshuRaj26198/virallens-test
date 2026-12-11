@@ -178,7 +178,8 @@ frontend/
 
 - All API calls go through the **same-origin Next.js rewrite** (`/api/*` → backend), so the backend's httpOnly cookie works without cross-domain cookies or CORS.
 - The auth token is **never** readable by JavaScript and never stored in `localStorage` or `sessionStorage`.
-- `middleware.ts` redirects logged-out users away from `(app)` routes. This is for UX only: **the backend is the security boundary**, and the frontend never decides what data a user may see.
+- `src/proxy.ts` (Next 16's name for middleware) redirects logged-out users away from `(app)` routes. This is for UX only: **the backend is the security boundary**, and the frontend never decides what data a user may see.
+- Protected content renders only inside `SessionGate`, after the backend confirms the session. Because of that, every `(app)` layout and page sets `export const instant = false` (Cache Components can't prerender content that waits for a session).
 - On logout or a `401`: clear the TanStack Query cache and all client state, then redirect to login.
 - Never put document content, tokens or personal data in URLs, logs or analytics.
 
