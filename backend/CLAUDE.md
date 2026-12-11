@@ -44,7 +44,8 @@ backend/
 │   ├── shared/                     # App-wide infrastructure (may do I/O, may hold state)
 │   │   ├── config/                 # Env parsing + validation, constants
 │   │   ├── db/                     # Mongo connection, transaction helper
-│   │   ├── middleware/             # requireAuth, validate, errorHandler, rateLimit, upload, requestId
+│   │   ├── middleware/             # validate, errorHandler, rateLimit, requireJson, upload
+│   │   ├── security/               # JWT access tokens, auth cookie helpers
 │   │   ├── errors/                 # AppError + typed errors (NotFound, Validation, Unauthorized…)
 │   │   ├── http/                   # Standard response helpers (success / error envelope)
 │   │   ├── llm/                    # LLM + embeddings clients (behind interfaces)
@@ -160,7 +161,7 @@ A module only gets the files it needs. Don't create empty layer files for the sa
 
 ## 9. Privacy & tenant isolation (non-negotiable)
 
-- Every protected route uses `requireAuth`. The `userId` comes **only** from the verified token, never from the body, query or params.
+- Every protected route uses `requireAuth` (exported from `@modules/auth`; it lives in the auth module because it looks the user up). Handlers read the user with `getAuth(req)`. The `userId` comes **only** from the verified token, never from the body, query or params.
 - The token is sent in an **httpOnly, `Secure` (in production), `SameSite=Lax` cookie**, never in a response body for the client to store. The frontend reaches the API through a same-origin proxy, so CORS stays closed.
 - State-changing requests must be JSON or multipart (no simple form posts), which, together with `SameSite`, blocks CSRF.
 - **Every repository function that touches user data takes `userId` as a required parameter** and includes it in the query filter. A forgotten filter should be a type error, not a data leak.
@@ -238,6 +239,8 @@ A module only gets the files it needs. Don't create empty layer files for the sa
 ## 17. Testing (Playwright)
 
 - Tests live in `tests/` as `*.spec.ts` and use `@playwright/test`'s `request` fixture to call the real API against a separate test database.
+- Playwright always starts its **own** API on port 4100 against `MONGODB_URI_TEST`, and never reuses a running server. Never weaken this: a test run must not be able to reach the real database. Run with `MONGODB_URI_TEST=<disposable db> npm test`.
+- Storage tests use the real bucket, so every test deletes what it uploads.
 - Each test sets up and cleans up its own data. Tests never depend on each other's order.
 - **Required test suites:**
   - **Tenant isolation:** user B cannot read, list, search, chat over, update or delete user A's documents or conversations.
