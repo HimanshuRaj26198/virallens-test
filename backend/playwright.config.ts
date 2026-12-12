@@ -34,6 +34,8 @@ export default defineConfig({
       // Tests sign up many users from one IP.
       AUTH_RATE_LIMIT_MAX: '1000',
       UPLOAD_RATE_LIMIT_MAX: '1000',
+      // API tests never call a model: uploads stay "uploaded" instead of being transcribed.
+      INGESTION_WORKER_ENABLED: 'false',
     },
   },
 });

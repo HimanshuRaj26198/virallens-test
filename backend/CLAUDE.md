@@ -37,9 +37,11 @@ backend/
 │   │   │   ├── auth.types.ts           # Types for this module
 │   │   │   └── index.ts                # Public API of the module (the only file others import)
 │   │   ├── documents/              # Upload, list, versions, delete
-│   │   ├── ingestion/              # Parsing, chunking, embedding, background jobs
-│   │   ├── retrieval/              # Vector search, relevance threshold
-│   │   └── chat/                   # Conversations, answers, citations
+│   │   ├── jobs/                   # Persistent job queue + in-process worker (imports no module)
+│   │   ├── ingestion/              # Transcription, chunking, embedding, summaries (a job handler)
+│   │   ├── retrieval/              # Chunks, vector search, relevance threshold
+│   │   ├── chat/                   # Threads, the LangGraph answer graph, citations
+│   │   └── account/                # Account deletion (orchestrates the other modules; nothing imports it)
 │   │
 │   ├── shared/                     # App-wide infrastructure (may do I/O, may hold state)
 │   │   ├── config/                 # Env parsing + validation, constants
@@ -57,8 +59,7 @@ backend/
 │   ├── utils/                      # Pure helpers: no app imports, no state, no I/O
 │   │
 │   ├── app.ts                      # Builds the Express app (middleware + routes); no listen()
-│   ├── server.ts                   # Starts the HTTP server
-│   └── worker.ts                   # Starts the ingestion worker
+│   └── server.ts                   # Starts the HTTP server and the ingestion worker
 │
 ├── tests/                          # Playwright API tests (*.spec.ts) + fixtures
 │   └── fixtures/                   # Sample docs: normal, tables, scanned, prompt-injection
@@ -174,7 +175,7 @@ A module only gets the files it needs. Don't create empty layer files for the sa
 
 ## 10. MongoDB rules
 
-- Collections: `users`, `documents`, `documentVersions`, `chunks` (with an embedding vector), `conversations`, `messages`, `jobs`.
+- Collections: `users`, `documents`, `documentVersions`, `chunks` (with an embedding vector), `threads`, `messages`, `jobs`.
 - Each collection has one Mongoose model with `strict` schemas. Indexes are declared in the model. The vector search index is created by a script in `scripts/`.
 - **NoSQL injection:** never pass raw request objects into queries. Only zod-validated values reach the repository. Enable `mongoose.set('sanitizeFilter', true)`.
 - Convert and validate IDs (`ObjectId`) in the validation layer. An invalid ID returns 400 or 404, never a 500.
@@ -202,13 +203,14 @@ A module only gets the files it needs. Don't create empty layer files for the sa
 
 ---
 
-## 13. Ingestion (long PDFs with tables)
+## 13. Ingestion (long PDFs with tables, and other document formats)
 
 - Uploads are processed asynchronously by the worker. Document status moves `uploaded → processing → ready | failed`, and failures carry a user-readable reason.
-- Every chunk keeps its page number(s).
+- Every chunk keeps its page number(s). Formats without pages (Word, spreadsheets, slides, text) number their units instead, and each chunk stores a human `location` ("Sheet “Q3”, rows 2–26", "Slide 4", "Section “Terms”") that citations show.
+- Accepted formats live in one registry (`utils/document-formats.ts`); each has an extractor in `modules/ingestion/extractors/` that returns Markdown units. Only PDFs go to the vision model.
 - Chunking never splits a table mid-row. Keep each table together with its header where possible.
-- Detect PDFs with no extractable text (scanned) and mark them `failed` with a clear message.
-- Check file type by magic bytes, not just the extension. Enforce the size and page limits from config.
+- Pages are transcribed to Markdown by a vision-capable model, so scanned pages are read too. A PDF that still yields no readable text (blank, or images only) is marked `failed` with a clear message.
+- Check file type by magic bytes, not just the extension: the bytes must match the claimed format, and Office archives are checked for their expanded size before parsing. Enforce the size, page and text limits from config. Non-PDF files are served as downloads (`attachment`), never rendered inline.
 - Jobs are idempotent and safe to retry. If processing crashes halfway, it must not leave partial chunks searchable.
 
 ---
@@ -248,7 +250,7 @@ A module only gets the files it needs. Don't create empty layer files for the sa
   - **Deletion:** after a delete, nothing remains in any collection or in storage.
   - **Refusal:** an unrelated question returns "not found" with no LLM call.
   - **Prompt injection:** a document containing instructions does not change behaviour.
-  - **Ingestion:** a table-heavy PDF keeps page numbers and intact tables; a scanned PDF fails with a clear reason.
+  - **Ingestion:** a table-heavy PDF keeps page numbers and intact tables; a PDF with no readable text fails with a clear reason.
 - Every bug fix gets a test that would have caught it.
 
 ---

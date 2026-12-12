@@ -62,6 +62,19 @@ export async function createUser(newUser: NewUser): Promise<UserSession> {
   });
 }
 
+export async function findPasswordHashById(userId: string): Promise<string | null> {
+  if (!isValidObjectId(userId)) return null;
+  const record = await UserModel.findById(userId)
+    .select('+passwordHash')
+    .lean<{ passwordHash: string }>();
+  return record?.passwordHash ?? null;
+}
+
+export async function deleteUserRecord(userId: string): Promise<void> {
+  if (!isValidObjectId(userId)) return;
+  await UserModel.deleteOne({ _id: userId });
+}
+
 export async function incrementSessionVersion(userId: string): Promise<void> {
   if (!isValidObjectId(userId)) return;
   await UserModel.updateOne({ _id: userId }, { $inc: { sessionVersion: 1 } });

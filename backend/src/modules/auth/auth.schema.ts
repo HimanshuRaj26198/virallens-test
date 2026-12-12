@@ -39,5 +39,13 @@ export const loginSchema = z.strictObject({
     .max(AUTH_LIMITS.LOGIN_PASSWORD_MAX_LENGTH, 'Password is too long.'),
 });
 
+export const passwordConfirmationSchema = z.strictObject({
+  password: z
+    .string({ error: 'Password is required.' })
+    .min(1, 'Password is required.')
+    .max(AUTH_LIMITS.LOGIN_PASSWORD_MAX_LENGTH, 'Password is too long.'),
+});
+
+export type PasswordConfirmationInput = z.infer<typeof passwordConfirmationSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

@@ -1,2 +1,10 @@
 export { documentsRouter } from './documents.routes';
-export type { DocumentStatus, DocumentSummary } from './documents.types';
+export { migrateLegacyDocuments } from './documents.migration';
+export { deleteAllDocumentRecords, listLibraryDocuments } from './documents.service';
+export {
+  activateVersion,
+  failVersion,
+  getVersionForProcessing,
+  markVersionProcessing,
+} from './document-processing.service';
+export type { DocumentStatus, DocumentSummary, VersionForProcessing } from './documents.types';

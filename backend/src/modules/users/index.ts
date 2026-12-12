@@ -1,4 +1,6 @@
 export {
+  deleteUserRecord,
+  findPasswordHashById,
   findUserCredentialsByEmail,
   findUserSessionById,
   incrementSessionVersion,

@@ -27,6 +27,18 @@ export const notFoundHandler: RequestHandler = (_req, res) => {
   });
 };
 
+// A stream (e.g. a file download) failed after the response started: no JSON envelope can be
+// sent now, so the connection is closed and the client sees an incomplete download. Registered
+// before errorHandler, which only ever deals with responses that haven't started.
+export const streamErrorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
+  if (!res.headersSent) {
+    next(error);
+    return;
+  }
+  req.log.error({ err: error }, 'Request failed after the response started');
+  res.destroy();
+};
+
 export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _next) => {
   if (error instanceof AppError) {
     sendError(res, {

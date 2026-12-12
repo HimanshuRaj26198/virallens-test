@@ -5,7 +5,7 @@ import { config } from '@shared/config/env';
 function cookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    secure: config.isProduction,
+    secure: config.cookieSecure,
     sameSite: 'lax',
     path: '/',
   };

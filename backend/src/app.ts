@@ -1,14 +1,20 @@
 import cookieParser from 'cookie-parser';
 import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
+import { accountRouter } from '@modules/account';
 import { authRouter } from '@modules/auth';
+import { chatRouter } from '@modules/chat';
 import { documentsRouter } from '@modules/documents';
 import { config } from '@shared/config/env';
 import { API_PREFIX, JSON_BODY_LIMIT } from '@shared/config/constants';
 import { isDatabaseConnected } from '@shared/db/connection';
 import { sendError, sendSuccess } from '@shared/http/response';
 import { httpLogger } from '@shared/logger/logger';
-import { errorHandler, notFoundHandler } from '@shared/middleware/error-handler';
+import {
+  errorHandler,
+  notFoundHandler,
+  streamErrorHandler,
+} from '@shared/middleware/error-handler';
 import { requireJsonForMutations } from '@shared/middleware/require-json';
 
 function createApiRouter(): Router {
@@ -33,7 +39,9 @@ function createApiRouter(): Router {
   });
 
   api.use('/auth', authRouter);
+  api.use('/account', accountRouter);
   api.use('/documents', documentsRouter);
+  api.use('/threads', chatRouter);
   return api;
 }
 
@@ -52,6 +60,7 @@ export function createApp(): Express {
   app.use(API_PREFIX, createApiRouter());
 
   app.use(notFoundHandler);
+  app.use(streamErrorHandler);
   app.use(errorHandler);
   return app;
 }

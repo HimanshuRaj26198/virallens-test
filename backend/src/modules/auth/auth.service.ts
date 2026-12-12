@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import {
   createUserWithUniqueCode,
+  findPasswordHashById,
   findUserCredentialsByEmail,
   findUserSessionById,
   incrementSessionVersion,
@@ -9,7 +10,7 @@ import {
 } from '@modules/users';
 import { AUTH_LIMITS } from '@shared/config/constants';
 import { isDuplicateKeyError } from '@shared/db/connection';
-import { ConflictError, UnauthorizedError } from '@shared/errors/app-error';
+import { BadRequestError, ConflictError, UnauthorizedError } from '@shared/errors/app-error';
 import { signAccessToken, verifyAccessToken } from '@shared/security/access-token';
 import type { LoginInput, SignupInput } from './auth.schema';
 import type { AuthResult } from './auth.types';
@@ -54,6 +55,14 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, 'INVALID_CREDENTIALS');
   }
   return issueSession(user);
+}
+
+// For irreversible actions (deleting the account): a stolen session alone isn't enough.
+export async function confirmPassword(userId: string, password: string): Promise<void> {
+  const hash = await findPasswordHashById(userId);
+  const matches = hash ? await bcrypt.compare(password, hash) : false;
+  // 400, not 401: the session is valid, only the confirmation is wrong.
+  if (!matches) throw new BadRequestError('Incorrect password.', 'INVALID_PASSWORD');
 }
 
 // Revokes every token for this user, so a copied cookie stops working after logout.

@@ -21,6 +21,24 @@ documentsRouter.use(requireAuth);
 
 documentsRouter.get('/', validateQuery(paginationQuerySchema), documentsController.list);
 documentsRouter.post('/', uploadRateLimiter, singleFileUpload, documentsController.upload);
+documentsRouter.get(
+  '/:documentId',
+  validateParams(documentIdParamsSchema),
+  documentsController.detail,
+);
+// Params are validated before multer, so a bad id is rejected before any file is read.
+documentsRouter.post(
+  '/:documentId/versions',
+  uploadRateLimiter,
+  validateParams(documentIdParamsSchema),
+  singleFileUpload,
+  documentsController.uploadVersion,
+);
+documentsRouter.get(
+  '/:documentId/file',
+  validateParams(documentIdParamsSchema),
+  documentsController.file,
+);
 documentsRouter.delete(
   '/:documentId',
   validateParams(documentIdParamsSchema),
