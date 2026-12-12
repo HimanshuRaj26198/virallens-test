@@ -73,3 +73,59 @@ A running log of places where the AI (Claude Code) produced something wrong, how
 **Knock-on bug:** an upload from that code-less account was stored at `users//documents/…`, outside any user's folder, because the storage key builder trusted its input. It now fails closed: a missing or malformed user code (or key segment) is a server error, and nothing is written.
 
 **Lesson:** "the write succeeded" is not "the data is there". Check the stored value, and test migrations against data shaped like the old records.
+
+---
+
+## 6. Escape in a dialog also closed the panel behind it
+
+**What the AI wrote:** dialogs built on the native `<dialog>` with an `onCancel` handler that closes them on Escape. The delete confirmation (and later the file preview) opens inside the vault panel, which is itself a dialog with the same handler.
+
+**What was wrong:** the browser's `cancel` event doesn't bubble, but React's `onCancel` does: React passes it up through the component tree. Pressing Escape in the delete confirmation would also run the vault panel's handler and close the vault behind it.
+
+**How it was caught:** while adding the preview (a third nested dialog), by reasoning about where the Escape key's event would go, before anyone hit it in the browser.
+
+**Fix:** both `Drawer` and `ConfirmDialog` only handle a cancel event whose target is their own `<dialog>` (`event.target === event.currentTarget`), the same check the backdrop click already used.
+
+**Lesson:** React's synthetic events don't always match the DOM's. Check how an event propagates before relying on it when components nest.
+
+---
+
+## 7. Two Suspense boundaries in the wrong place before finding the real cause
+
+**What the AI wrote:** the new `/chat/[threadId]` page failed the production build with "client rendering was requested outside a Suspense boundary". The AI assumed the cause was its own new code (`useParams` in the chat view and the conversation sidebar) and wrapped first the page, then the chat layout, in `<Suspense>`.
+
+**What was wrong:** neither change helped, because the hook that bailed out was further up the tree: `SessionGate` in the `(app)` layout calls `usePathname()`. With Cache Components, that hook can't be read while prerendering a route with a dynamic segment, so the boundary has to sit above `SessionGate`. `/chat` had built fine only because it has no dynamic segment.
+
+**How it was caught:** the build kept failing with the same message. The AI stopped guessing, read the Next.js error page shipped in `node_modules/next/dist/docs` (it lists `usePathname` as one of the hooks), and searched the app for every call to those hooks.
+
+**Fix:** one `<Suspense>` around `SessionGate` in `(app)/layout.tsx`, with the same "checking your session" spinner as its fallback. The two guessed boundaries were removed.
+
+**Lesson:** when a fix for an error doesn't change the error, the guess about its cause was wrong. Find every possible source (here, every URL hook in the tree) before adding another fix.
+
+---
+
+## 8. A 20 MB upload died with "socket hang up" because of a Next.js default nobody had read
+
+**What the AI built:** a same-origin `/api/*` rewrite in `next.config.ts` (so the session cookie stays first-party), plus `src/proxy.ts` for login redirects, with a matcher that covers only `/chat`, `/login` and `/signup`. The AI assumed that a request the proxy doesn't match passes through untouched.
+
+**What was wrong:** once a `proxy.ts` exists, Next.js copies the body of *every* request so the proxy could read it, whether or not the matcher applies, and stops copying at 10 MB by default (`experimental.proxyClientMaxBodySize`). A larger PDF reached Express cut off, and the connection ended with "socket hang up". The rewrite also gives up after 30 s by default (`experimental.proxyTimeout`).
+
+**How it was caught:** the end-to-end test that uploads a 20 MB PDF failed, while the same file uploaded straight to the API worked. That narrowed it to the proxy. The AI then read Next's router code in `node_modules/next/dist/server` (`resolve-routes.js` calls `getCloneableBody(req, proxyClientMaxBodySize)` for every request).
+
+**Fix:** `next.config.ts` sets `proxyClientMaxBodySize` to the upload limit plus 1 MB for multipart overhead, and `proxyTimeout` to 5 minutes. Both come from `PROXY_LIMITS` in `lib/constants.ts`, next to the upload limit they depend on.
+
+**Lesson:** a proxy has its own size and time limits. When you put one in front of uploads, check them against the largest request you accept.
+
+---
+
+## 9. The frontend Docker image failed to build: dev dependencies were never installed
+
+**What the AI wrote:** a frontend `Dockerfile` whose build stage set `NODE_ENV=production` together with the other build settings, before `RUN npm ci`.
+
+**What was wrong:** with `NODE_ENV=production`, `npm ci` skips devDependencies. The build needs them: Tailwind's Turbopack loader (`@tailwindcss/turbopack`) and TypeScript are dev dependencies. `next build` then failed with "Cannot find module '@tailwindcss/turbopack'". The AI had checked the standalone build on the host, where `node_modules` already held the dev dependencies, so that check couldn't catch it.
+
+**How it was caught:** the developer ran `docker compose up --build` and pasted the build log.
+
+**Fix:** `NODE_ENV=production` is set after `npm ci`, only for the build itself. The runtime image doesn't keep that `node_modules` anyway; the standalone server bundles what it needs.
+
+**Lesson:** a check run outside the container doesn't prove the container build. Build the image itself before calling a Dockerfile done.
