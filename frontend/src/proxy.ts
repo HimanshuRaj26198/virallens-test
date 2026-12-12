@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_AUTHENTICATED_ROUTE, ROUTES, SESSION_COOKIE_NAME } from "@/lib/constants";
 
-const PROTECTED_PREFIXES = [ROUTES.documents, "/chat"];
+const PROTECTED_PREFIXES: string[] = [ROUTES.chat];
 const AUTH_PAGES: string[] = [ROUTES.login, ROUTES.signup];
 
 function isProtected(pathname: string): boolean {
@@ -31,5 +31,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/documents/:path*", "/chat/:path*", "/login", "/signup"],
+  matcher: ["/chat/:path*", "/login", "/signup"],
 };

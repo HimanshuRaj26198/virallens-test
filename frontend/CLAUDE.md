@@ -30,13 +30,11 @@ frontend/
 │   │   │   ├── login/page.tsx
 │   │   │   ├── signup/page.tsx
 │   │   │   └── layout.tsx
-│   │   ├── (app)/                    # Protected pages (sidebar shell)
-│   │   │   ├── documents/
-│   │   │   │   ├── page.tsx              # Document list + upload
-│   │   │   │   └── [documentId]/page.tsx # Detail: summary, versions, delete
+│   │   ├── (app)/                    # Protected pages (full-height shell: header + page)
 │   │   │   ├── chat/
-│   │   │   │   ├── page.tsx              # New conversation
-│   │   │   │   └── [conversationId]/page.tsx
+│   │   │   │   ├── layout.tsx            # ChatShell: thread list + streaming session (kept across URLs)
+│   │   │   │   ├── page.tsx              # Home after login: new conversation
+│   │   │   │   └── [threadId]/page.tsx   # One conversation (documents live in the vault panel)
 │   │   │   ├── layout.tsx
 │   │   │   ├── loading.tsx
 │   │   │   └── error.tsx
@@ -205,8 +203,9 @@ frontend/
 
 ## 12. Documents experience
 
+- The chat is the home screen. Documents live in the **vault**: a slide-over panel (`VaultProvider` + `Drawer`) opened from the header's vault button or the chat composer, never a separate page. Open it anywhere with `useVault()`.
 - Upload by drag-and-drop **and** a keyboard-accessible file picker. Show the allowed types and size limit up front, and validate both on the client before uploading (the backend validates again).
-- Every document shows a live status badge: `processing`, `ready` or `failed` (with the reason, e.g. "scanned PDF with no text"). Status is shown with text, not color alone.
+- Every document shows a live status badge: `processing`, `ready` or `failed` (with the reason, e.g. "no readable text in this file"). Status is shown with text, not color alone.
 - "Upload new version" is an explicit action on an existing document, and the UI shows which version is active.
 - Delete always goes through the shared confirmation dialog, which states clearly that the file and everything derived from it will be permanently removed.
 - Show each document's summary and suggested questions, so users know what's in files written by other people.

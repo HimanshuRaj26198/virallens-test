@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: `%s · ${APP_NAME}`,
   },
   description:
-    "Upload your documents and ask questions in plain language. Every answer cites the exact page it came from.",
+    "Upload your documents and ask questions in plain language. Every answer cites exactly where it came from.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { LogOutIcon } from "@/components/ui/icons";
 import { useLogout } from "../hooks/use-auth-actions";
 import { useSession } from "../hooks/use-session";
+import { DeleteAccountButton } from "./delete-account-button";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -40,10 +41,12 @@ export function UserMenu() {
         size="sm"
         onClick={() => logoutMutation.mutate()}
         isLoading={logoutMutation.isPending}
+        aria-label="Log out"
       >
         <LogOutIcon className="size-4" />
-        Log out
+        <span className="hidden sm:inline">Log out</span>
       </Button>
+      <DeleteAccountButton />
     </div>
   );
 }

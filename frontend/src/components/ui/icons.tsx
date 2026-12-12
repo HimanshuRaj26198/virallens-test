@@ -113,3 +113,48 @@ export const FileTextIcon = (props: IconProps) => (
     <path d="M14 3v5h5M9 13h6M9 17h4" />
   </IconBase>
 );
+
+export const VaultIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <rect x="3" y="4" width="18" height="15" rx="2.5" />
+    <circle cx="12" cy="11.5" r="3.3" />
+    <path d="M12 8.2v1.1M12 13.7v1.1M8.7 11.5h1.1M14.2 11.5h1.1M6.5 19v1.5M17.5 19v1.5" />
+  </IconBase>
+);
+
+export const SendIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </IconBase>
+);
+
+export const XIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </IconBase>
+);
+
+export const PlusIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </IconBase>
+);
+
+export const AlertTriangleIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+    <path d="M12 9v4M12 17h.01" />
+  </IconBase>
+);
+
+export const RefreshIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" />
+  </IconBase>
+);
+
+export const MessageSquareIcon = (props: IconProps) => (
+  <IconBase {...props}>
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </IconBase>
+);

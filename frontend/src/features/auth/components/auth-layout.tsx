@@ -3,7 +3,7 @@ import { Logo } from "@/components/layout/logo";
 import { CheckIcon } from "@/components/ui/icons";
 
 const PROMISES = [
-  "Every answer cites the exact page it came from",
+  "Every answer cites exactly where it came from",
   "Your documents are visible only to you",
   "Answers always use the newest version you uploaded",
   "Deleting a file removes everything derived from it",

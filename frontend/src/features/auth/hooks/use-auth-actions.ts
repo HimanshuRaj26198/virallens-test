@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { DEFAULT_AUTHENTICATED_ROUTE, ROUTES } from "@/lib/constants";
-import { authKeys, login, logout, signup } from "../auth.api";
+import { authKeys, deleteAccount, login, logout, signup } from "../auth.api";
 import type { User } from "../auth.types";
 
 function useCompleteSignIn() {
@@ -42,6 +42,19 @@ export function useLogout() {
     onSettled: () => {
       queryClient.clear();
       router.replace(ROUTES.login);
+    },
+  });
+}
+
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: deleteAccount,
+    // Only on success: a wrong password keeps the user signed in to try again.
+    onSuccess: () => {
+      queryClient.clear();
+      router.replace(ROUTES.signup);
     },
   });
 }

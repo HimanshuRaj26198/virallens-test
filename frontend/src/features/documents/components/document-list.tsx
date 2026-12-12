@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { isApiError } from "@/lib/api-client";
 import type { DocumentSummary } from "../documents.types";
 import { useDeleteDocument, useDocuments } from "../hooks/use-documents";
+import { useVault } from "../hooks/use-vault";
 import { DocumentRow } from "./document-row";
 
 const LOAD_FAILED_MESSAGE = "We couldn't load your documents.";
@@ -17,6 +18,7 @@ export function DocumentList() {
   const documents = useDocuments();
   const removal = useDeleteDocument();
   const [pending, setPending] = useState<DocumentSummary | null>(null);
+  const { openPreview } = useVault();
 
   function closeDialog() {
     setPending(null);
@@ -46,7 +48,7 @@ export function DocumentList() {
   if (items.length === 0) {
     return (
       <p className="rounded-2xl bg-white px-6 py-10 text-center text-sm text-slate-600 ring-1 ring-slate-200">
-        No documents yet. Upload a PDF to get started.
+        No documents yet. Upload a file to get started.
       </p>
     );
   }
@@ -58,7 +60,14 @@ export function DocumentList() {
       </h2>
       <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         {items.map((document) => (
-          <DocumentRow key={document.id} document={document} onDelete={setPending} />
+          <DocumentRow
+            key={document.id}
+            document={document}
+            onPreview={(item) =>
+              openPreview({ documentId: item.id, name: item.name, mimeType: item.mimeType })
+            }
+            onDelete={setPending}
+          />
         ))}
       </ul>
 

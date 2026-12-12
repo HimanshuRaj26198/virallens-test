@@ -21,6 +21,12 @@ export function logout(): Promise<void> {
   return apiRequest<void>("/auth/logout", { method: "POST" });
 }
 
+// Permanently deletes the account and everything in it. The password is asked again so a
+// session left open on a shared computer can't do this alone.
+export function deleteAccount(password: string): Promise<void> {
+  return apiRequest<void>("/account", { method: "DELETE", body: { password } });
+}
+
 export async function getCurrentUser(signal?: AbortSignal): Promise<User> {
   return (await apiRequest<UserResponse>("/auth/me", { signal })).user;
 }

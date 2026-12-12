@@ -19,3 +19,10 @@ export function createQueryClient(): QueryClient {
     },
   });
 }
+
+// Top-level query keys. Features build their keys under these; a feature that changes another
+// feature's data (deleting a document redacts chat answers) invalidates that root.
+export const QUERY_ROOTS = {
+  documents: "documents",
+  threads: "threads",
+} as const;

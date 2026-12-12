@@ -47,6 +47,8 @@ export function ConfirmDialog({
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={(event) => {
+        // React passes cancel events up through parent dialogs; only handle our own Escape.
+        if (event.target !== event.currentTarget) return;
         // Escape: let the parent decide, and never close mid-action.
         event.preventDefault();
         if (!isConfirming) onCancel();
