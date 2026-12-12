@@ -18,20 +18,24 @@ test("landing page shows the hero with sign up and log in options", async ({ pag
 test("sign up, see the app, log out, log back in", async ({ page }) => {
   const user = newUser();
   await signUp(page, user);
-  await expect(page.getByRole("heading", { name: "Your documents", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /what would you like to know/, level: 1 }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   // The session is gone: protected pages redirect back to login.
-  await page.goto("/documents");
-  await expect(page).toHaveURL(/\/login\?next=%2Fdocuments$/);
+  await page.goto("/chat");
+  await expect(page).toHaveURL(/\/login\?next=%2Fchat$/);
 
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/documents$/);
-  await expect(page.getByRole("heading", { name: "Your documents", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(
+    page.getByRole("heading", { name: /what would you like to know/, level: 1 }),
+  ).toBeVisible();
 });
 
 test("shows validation errors before submitting", async ({ page }) => {
@@ -78,7 +82,7 @@ test("a revoked session cookie is caught and sends the user to login", async ({ 
     .context()
     .addCookies([{ name: "dl_session", value: "tampered.token.value", url: page.url() }]);
   await page.reload();
-  await expect(page).toHaveURL(/\/login\?next=%2Fdocuments$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fchat$/);
 });
 
 test("the password can be shown and hidden", async ({ page }) => {

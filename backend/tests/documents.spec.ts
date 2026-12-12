@@ -1,44 +1,17 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { newTestUser, signup } from './helpers';
+import { expect, test } from '@playwright/test';
+import {
+  DOCUMENTS,
+  SAMPLE_PDF,
+  deleteAllDocuments,
+  newTestUser,
+  signedInContext,
+  signup,
+  uploadFile,
+} from './helpers';
 import { findStoredKeys } from './storage-helpers';
-
-const DOCUMENTS = '/api/v1/documents';
-
-// A tiny but valid one-page PDF.
-const SAMPLE_PDF = Buffer.from(
-  '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n' +
-    '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
-    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n' +
-    'trailer<</Root 1 0 R>>\n%%EOF\n',
-);
 
 const STORAGE_KEY_PATTERN = (documentId: string) =>
   new RegExp(`^users/USR-[2-9A-HJKMNP-TV-Z]{5}/documents/${documentId}/[0-9a-f-]{36}\\.pdf$`);
-
-type PlaywrightApi = { request: { newContext: () => Promise<APIRequestContext> } };
-
-function uploadFile(
-  request: APIRequestContext,
-  file: { name: string; buffer: Buffer; mimeType?: string },
-) {
-  return request.post(DOCUMENTS, {
-    multipart: {
-      file: { name: file.name, mimeType: file.mimeType ?? 'application/pdf', buffer: file.buffer },
-    },
-  });
-}
-
-// Tests use the real bucket, so each one removes what it uploaded.
-async function deleteAllDocuments(request: APIRequestContext) {
-  const { items } = (await (await request.get(`${DOCUMENTS}?pageSize=100`)).json()).data;
-  for (const doc of items) await request.delete(`${DOCUMENTS}/${doc.id}`);
-}
-
-async function signedInContext(playwright: PlaywrightApi) {
-  const context = await playwright.request.newContext();
-  await signup(context, newTestUser());
-  return context;
-}
 
 test.describe('uploading', () => {
   test('stores the PDF under the user folder and returns a safe summary', async ({ request }) => {
@@ -58,7 +31,22 @@ test.describe('uploading', () => {
     });
     // Internal fields (storage key, checksum, owner) never reach the client.
     expect(Object.keys(document).sort()).toEqual(
-      ['createdAt', 'failureReason', 'id', 'mimeType', 'name', 'sizeBytes', 'status'].sort(),
+      [
+        'activeVersionNumber',
+        'createdAt',
+        'failureReason',
+        'id',
+        'mimeType',
+        'name',
+        'pageCount',
+        'pendingVersion',
+        'sizeBytes',
+        'status',
+        'suggestedQuestions',
+        'summary',
+        'updatedAt',
+        'versionCount',
+      ].sort(),
     );
 
     const keys = await findStoredKeys(document.id);
@@ -87,7 +75,34 @@ test.describe('uploading', () => {
       buffer: Buffer.from('just some text pretending to be a PDF'),
     });
     expect(response.status()).toBe(415);
-    expect((await response.json()).error.code).toBe('UNSUPPORTED_FILE_TYPE');
+    expect((await response.json()).error.code).toBe('FILE_TYPE_MISMATCH');
+
+    const unsupported = await uploadFile(request, {
+      name: 'program.exe',
+      buffer: Buffer.from('MZ binary'),
+      mimeType: 'application/octet-stream',
+    });
+    expect(unsupported.status()).toBe(415);
+    expect((await unsupported.json()).error.code).toBe('UNSUPPORTED_FILE_TYPE');
+  });
+
+  test('accepts other document formats and stores them with their own type', async ({
+    request,
+  }) => {
+    await signup(request, newTestUser());
+    const response = await uploadFile(request, {
+      name: 'payments.csv',
+      buffer: Buffer.from('Invoice,Amount\nINV-1,1000\n'),
+      mimeType: 'text/csv',
+    });
+    expect(response.status()).toBe(201);
+    const { document } = (await response.json()).data;
+    expect(document.mimeType).toBe('text/csv');
+    const keys = await findStoredKeys(document.id);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/\.csv$/);
+
+    await deleteAllDocuments(request);
   });
 
   test('rejects missing, empty and oversized files', async ({ request }) => {
@@ -146,6 +161,28 @@ test.describe('listing and deleting', () => {
     expect(attempt.status()).toBe(404);
     expect(await findStoredKeys(document.id)).toHaveLength(1);
     expect((await (await alice.get(DOCUMENTS)).json()).data.total).toBe(1);
+
+    await deleteAllDocuments(alice);
+    await alice.dispose();
+    await bob.dispose();
+  });
+
+  test("another user can't read, download or replace your document", async ({ playwright }) => {
+    const alice = await signedInContext(playwright);
+    const bob = await signedInContext(playwright);
+    const { document } = (
+      await (await uploadFile(alice, { name: 'private.pdf', buffer: SAMPLE_PDF })).json()
+    ).data;
+
+    expect((await bob.get(`${DOCUMENTS}/${document.id}`)).status()).toBe(404);
+    expect((await bob.get(`${DOCUMENTS}/${document.id}/file`)).status()).toBe(404);
+    const replace = await uploadFile(
+      bob,
+      { name: 'swap.pdf', buffer: SAMPLE_PDF },
+      `${DOCUMENTS}/${document.id}/versions`,
+    );
+    expect(replace.status()).toBe(404);
+    expect(await findStoredKeys(document.id)).toHaveLength(1);
 
     await deleteAllDocuments(alice);
     await alice.dispose();

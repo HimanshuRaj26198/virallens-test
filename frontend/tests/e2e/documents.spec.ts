@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { newUser, pdfFile, signUp } from "./helpers";
+import { newUser, openVault, pdfFile, signUp } from "./helpers";
 
 // Uploads land in real object storage; remove whatever a test left behind.
 async function deleteAllDocuments(page: Page) {
@@ -11,17 +11,20 @@ async function deleteAllDocuments(page: Page) {
 }
 
 function uploadInput(page: Page) {
-  return page.getByLabel("Choose a file");
+  return page.getByLabel("Choose files");
 }
 
 test("upload a PDF, see it listed, then delete it through the confirmation", async ({ page }) => {
   await signUp(page, newUser());
+  await openVault(page);
   await expect(page.getByText("No documents yet. Upload a PDF to get started.")).toBeVisible();
-  await expect(page.getByText(/PDF only, up to 25 MB/)).toBeVisible();
+  await expect(
+    page.getByText(/PDF, Word, Excel, CSV, PowerPoint, text or Markdown, up to 25 MB each/),
+  ).toBeVisible();
 
   await uploadInput(page).setInputFiles(pdfFile("Quarterly report.pdf"));
 
-  const list = page.getByRole("list");
+  const list = page.getByRole("dialog", { name: "Your vault" }).getByRole("list");
   const row = list.getByRole("listitem").filter({ hasText: "Quarterly report.pdf" });
   await expect(row).toBeVisible();
   await expect(row.getByText("Uploaded")).toBeVisible();
@@ -42,6 +45,7 @@ test("upload a PDF, see it listed, then delete it through the confirmation", asy
   await expect(page.getByText("No documents yet. Upload a PDF to get started.")).toBeVisible();
 
   await page.reload();
+  await openVault(page);
   await expect(page.getByText("No documents yet. Upload a PDF to get started.")).toBeVisible();
 });
 
@@ -49,6 +53,7 @@ test("upload a PDF, see it listed, then delete it through the confirmation", asy
 // proxy.ts runs on the route). A 20 MB file must arrive whole.
 test("a large PDF uploads in full through the frontend proxy", async ({ page }) => {
   await signUp(page, newUser());
+  await openVault(page);
   const header = Buffer.from("%PDF-1.4\n");
   const buffer = Buffer.concat([header, Buffer.alloc(20 * 1024 * 1024 - header.length, 0x20)]);
 
@@ -63,21 +68,25 @@ test("a large PDF uploads in full through the frontend proxy", async ({ page }) 
 
 test("a non-PDF file is rejected before upload", async ({ page }) => {
   await signUp(page, newUser());
+  await openVault(page);
 
   await uploadInput(page).setInputFiles({
-    name: "notes.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("just text"),
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("not a document"),
   });
 
-  await expect(page.getByRole("alert").filter({ hasText: "isn't a PDF" })).toBeVisible();
-  await expect(page.getByText("No documents yet. Upload a PDF to get started.")).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "isn't a supported file type" }),
+  ).toBeVisible();
+  await expect(page.getByText("No documents yet. Upload a file to get started.")).toBeVisible();
 });
 
 test("a file renamed to .pdf is rejected by the server and the error is shown", async ({
   page,
 }) => {
   await signUp(page, newUser());
+  await openVault(page);
 
   await uploadInput(page).setInputFiles({
     name: "fake.pdf",
@@ -91,6 +100,7 @@ test("a file renamed to .pdf is rejected by the server and the error is shown", 
 
 test("one user never sees another user's documents", async ({ page, browser }) => {
   await signUp(page, newUser("Alice Example"));
+  await openVault(page);
   await uploadInput(page).setInputFiles(pdfFile("alice-private.pdf"));
   await expect(page.getByText("alice-private.pdf")).toBeVisible();
 
@@ -98,6 +108,7 @@ test("one user never sees another user's documents", async ({ page, browser }) =
   const bobPage = await bobContext.newPage();
   try {
     await signUp(bobPage, newUser("Bob Example"));
+    await openVault(bobPage);
     await expect(bobPage.getByText("No documents yet. Upload a PDF to get started.")).toBeVisible();
     await expect(bobPage.getByText("alice-private.pdf")).toHaveCount(0);
   } finally {

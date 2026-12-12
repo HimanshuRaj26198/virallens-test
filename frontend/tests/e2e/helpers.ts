@@ -15,7 +15,18 @@ export async function signUp(page: Page, user: TestUser) {
   await page.getByLabel("Work email").fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/documents$/);
+  await expect(page).toHaveURL(/\/chat$/);
+}
+
+// The vault (upload + document list) is a panel opened from the header.
+export async function openVault(page: Page) {
+  await page
+    .getByRole("button", { name: /^Open vault/ })
+    .first()
+    .click();
+  const vault = page.getByRole("dialog", { name: "Your vault" });
+  await expect(vault).toBeVisible();
+  return vault;
 }
 
 // A minimal valid PDF: enough for the backend's signature check.
