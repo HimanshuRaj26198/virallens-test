@@ -1,0 +1,19 @@
+{
+  "name": "doclens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chat with your documents: grounded answers with page citations",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "setup": "npm --prefix backend ci && npm --prefix frontend ci",
+    "dev": "node scripts/run-both.mjs dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "start": "node scripts/run-both.mjs start",
+    "check": "npm --prefix backend run typecheck && npm --prefix backend run lint && npm --prefix frontend run typecheck && npm --prefix frontend run lint",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  }
+}

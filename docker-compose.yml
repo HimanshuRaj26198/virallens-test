@@ -1,0 +1,53 @@
+# DocLens in containers: `docker compose up --build`, then open http://localhost:3000.
+#
+# Secrets and connection strings come from backend/.env at run time (never baked into images).
+# The database is MongoDB Atlas by default (vector search needs Atlas or its local image).
+# For a fully local database, run with `--profile local-db` and set in backend/.env:
+#   MONGODB_URI=mongodb://mongodb:27017/doclens?directConnection=true
+
+services:
+  backend:
+    build:
+      context: ./backend
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # One proxy hop: the frontend container forwards /api to this service.
+      TRUST_PROXY: "1"
+    # Not published: the browser only ever talks to the frontend, which proxies /api here.
+    expose:
+      - "4000"
+    depends_on:
+      # Only when the local-db profile is on; with Atlas there is nothing to wait for.
+      mongodb:
+        condition: service_started
+        required: false
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:4000
+        # Served over plain http://localhost; set true when the site sits behind HTTPS.
+        HTTPS_ONLY: "false"
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional local database with Atlas Vector Search and a replica set (for transactions).
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8
+    profiles: ["local-db"]
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    restart: unless-stopped
+
+volumes:
+  mongodb-data:
+  mongodb-config:

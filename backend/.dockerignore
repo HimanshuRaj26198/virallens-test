@@ -1,0 +1,11 @@
+# Never send secrets, local installs or build output into the image build.
+.env
+.env.*
+!.env.example
+node_modules
+dist
+test-results
+playwright-report
+tests
+*.log
+*.tsbuildinfo
